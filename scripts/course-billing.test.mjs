@@ -139,9 +139,10 @@ test("v5 migration preserves old money; store validates course changes, credits,
     id: "old1",
     familyId: "family1",
     month: "2026-11",
-    amount: 1000,
+    amount: 1500,
     appliedAmount: 1000,
-    overpaidAmount: 0,
+    overpaidAmount: 500,
+    overpaymentType: "gift",
     paidAt: "2026-11-01T00:00:00Z",
     createdAt: "2026-11-01T00:00:00Z",
   };
@@ -195,6 +196,10 @@ test("v5 migration preserves old money; store validates course changes, credits,
       paidOn: "2026-11-01",
       method: "cash",
     };
+    assert.throws(
+      () => store.getState().createCoursePayment({ ...credit, amount: 1500 }),
+      /совпадать/,
+    );
     const creditId = store.getState().createCoursePayment(credit);
     assert.throws(
       () => store.getState().createCoursePayment(credit),
@@ -232,13 +237,11 @@ test("v5 migration preserves old money; store validates course changes, credits,
     assert.equal(getAccount().paid, 1000);
     store.getState().restoreCoursePayment(payId);
     assert.equal(getAccount().paid, 6000);
-    store
-      .getState()
-      .updateCoursePayment(payId, {
-        amount: 4000,
-        paidOn: "2026-11-20",
-        method: "cash",
-      });
+    store.getState().updateCoursePayment(payId, {
+      amount: 4000,
+      paidOn: "2026-11-20",
+      method: "cash",
+    });
     assert.equal(getAccount().remaining, 8000);
     store.getState().voidCoursePayment(creditId);
     const secondCreditId = store.getState().createCoursePayment(credit);

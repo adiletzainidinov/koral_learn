@@ -138,7 +138,7 @@ export function CourseContractModal({
           value={plan}
           onChange={(e) => {
             setPlan(e.target.value as CoursePaymentPlan);
-            if (!contract) setPrice("");
+            setPrice("");
           }}
           options={Object.entries(PLAN_LABELS).map(([value, label]) => ({
             value,
