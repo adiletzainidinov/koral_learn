@@ -3,6 +3,8 @@
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import { useShallow } from 'zustand/shallow';
+import type { CourseContract, CourseContractInput, CoursePayment, CoursePaymentInput } from '@/entities/course-billing/model/types';
+import { getCourseAccount, contractTotal, validateContract, validatePayment, toTyiyn } from '@/entities/course-billing/model/helpers';
 import type { Student, CreateStudentInput, UpdateStudentInput } from '@/entities/student/model/types';
 import type { Assignment, AssignmentStatus, CreateAssignmentInput, CreateAssignmentContent, UpdateAssignmentInput } from '@/entities/assignment/model/types';
 import type { AttendanceRecord, AttendanceStatus, TimerStatus } from '@/entities/attendance/model/types';
@@ -59,6 +61,15 @@ import {
 } from '@/entities/support/model/helpers';
 
 interface AppState {
+  courseContracts: CourseContract[];
+  coursePayments: CoursePayment[];
+  createCourseContract: (input: CourseContractInput) => string;
+  updateCourseContract: (id: string, input: CourseContractInput) => void;
+  createCoursePayment: (input: CoursePaymentInput) => string;
+  updateCoursePayment: (id: string, patch: Pick<CoursePaymentInput, 'amount' | 'paidOn' | 'method' | 'payerName' | 'note'>) => void;
+  voidCoursePayment: (id: string) => void;
+  restoreCoursePayment: (id: string) => void;
+
   _seeded: boolean;
 
   students: Student[];
@@ -382,6 +393,71 @@ function migrateV1ToV2(state: Record<string, unknown>): Record<string, unknown> 
 export const useAppStore = create<AppState>()(
   persist(
     (set, get) => ({
+      courseContracts: [],
+      coursePayments: [],
+      createCourseContract: (input) => {
+        const state = get();
+        const family = state.families.find((f) => f.id === input.familyId);
+        if (!family || (input.studentId && !family.studentIds.includes(input.studentId))) throw Error('Выберите семью и ученика из этой семьи');
+        const error = validateContract(input, state.courseContracts);
+        if (error) throw Error(error);
+        const id = generateId();
+        set({ courseContracts: [...state.courseContracts, { ...input, title: input.title.trim(), durationMonths: 9, id, createdAt: new Date().toISOString() }] });
+        return id;
+      },
+      updateCourseContract: (id, input) => {
+        const state = get();
+        const current = state.courseContracts.find((c) => c.id === id);
+        if (!current || current.familyId !== input.familyId) throw Error('Курс не найден');
+        const family = state.families.find((f) => f.id === input.familyId);
+        if (!family || (input.studentId && !family.studentIds.includes(input.studentId))) throw Error('Выберите семью и ученика из этой семьи');
+        const receipts = state.coursePayments.filter((p) => p.contractId === id && !p.voidedAt);
+        if (receipts.length && current.studentId !== input.studentId) throw Error('После первой оплаты ученика изменить нельзя');
+        const error = validateContract(input, state.courseContracts, id);
+        if (error) throw Error(error);
+        if (toTyiyn(contractTotal(input)) < receipts.reduce((sum, p) => sum + toTyiyn(p.amount), 0)) throw Error('Стоимость курса не может быть меньше уже оплаченной суммы');
+        set({ courseContracts: state.courseContracts.map((c) => c.id === id ? { ...c, ...input, title: input.title.trim(), updatedAt: new Date().toISOString() } : c) });
+      },
+      createCoursePayment: (input) => {
+        const state = get();
+        const contract = state.courseContracts.find((c) => c.id === input.contractId);
+        if (!contract) throw Error('Сначала оформите курс');
+        if (!['reservation', 'payment', 'legacy_credit'].includes(input.kind)) throw Error('Выберите назначение оплаты');
+        if (input.kind === 'legacy_credit') {
+          if (!input.sourceLegacyId) throw Error('Выберите прежнюю оплату');
+          if (state.coursePayments.some((p) => !p.voidedAt && p.sourceLegacyId === input.sourceLegacyId)) throw Error('Эта оплата уже зачтена в курс');
+          const [source, sourceId] = input.sourceLegacyId.split(':');
+          const receipt = source === 'support' ? state.supportPayments.find((p) => p.id === sourceId && p.familyId === contract.familyId && p.kind !== 'advance_usage') : source === 'family' ? state.familyPayments.find((p) => p.id === sourceId && p.familyId === contract.familyId) : undefined;
+          const creditable = receipt ? ('paidAmount' in receipt ? receipt.paidAmount : receipt.amount - (receipt.overpaymentType === 'gift' ? receipt.overpaidAmount : 0)) : 0;
+          if (!receipt || toTyiyn(creditable) !== toTyiyn(input.amount)) throw Error('Сумма зачёта должна совпадать с прежней оплатой');
+        } else if (input.sourceLegacyId) throw Error('Выберите назначение оплаты');
+        const error = validatePayment(input.amount, input.paidOn, getCourseAccount(contract, state.coursePayments).remaining);
+        if (error) throw Error(error);
+        const id = generateId();
+        set({ coursePayments: [...state.coursePayments, { ...input, id, createdAt: new Date().toISOString() }] });
+        return id;
+      },
+      updateCoursePayment: (id, patch) => {
+        const state = get();
+        const current = state.coursePayments.find((p) => p.id === id);
+        const contract = state.courseContracts.find((c) => c.id === current?.contractId);
+        if (!current || !contract || current.voidedAt) throw Error('Оплата не найдена');
+        if (current.kind === 'legacy_credit') throw Error('Зачёт прежней оплаты можно отменить и оформить заново');
+        const error = validatePayment(patch.amount, patch.paidOn, getCourseAccount(contract, state.coursePayments.filter((p) => p.id !== id)).remaining);
+        if (error) throw Error(error);
+        set({ coursePayments: state.coursePayments.map((p) => p.id === id ? { ...p, ...patch, updatedAt: new Date().toISOString() } : p) });
+      },
+      voidCoursePayment: (id) => set((state) => ({ coursePayments: state.coursePayments.map((p) => p.id === id && !p.voidedAt ? { ...p, voidedAt: new Date().toISOString() } : p) })),
+      restoreCoursePayment: (id) => {
+        const state = get();
+        const receipt = state.coursePayments.find((p) => p.id === id);
+        const contract = state.courseContracts.find((c) => c.id === receipt?.contractId);
+        if (!receipt || !contract || !receipt.voidedAt) return;
+        if (receipt.sourceLegacyId && state.coursePayments.some((p) => p.id !== id && !p.voidedAt && p.sourceLegacyId === receipt.sourceLegacyId)) throw Error('Эта оплата уже зачтена в курс');
+        const error = validatePayment(receipt.amount, receipt.paidOn, getCourseAccount(contract, state.coursePayments).remaining);
+        if (error) throw Error(error);
+        set({ coursePayments: state.coursePayments.map((p) => p.id === id ? { ...p, voidedAt: undefined, updatedAt: new Date().toISOString() } : p) });
+      },
       _seeded: false,
       students: [],
       assignments: [],
@@ -1701,7 +1777,7 @@ export const useAppStore = create<AppState>()(
     }),
     {
       name: 'quranlearn-v2',
-      version: 5,
+      version: 6,
       migrate: (persistedState, version) => {
         let state = (persistedState as Record<string, unknown> | null | undefined) ?? {};
         if (version < 2) {
@@ -1730,6 +1806,10 @@ export const useAppStore = create<AppState>()(
               return { ...c, roles: [...roles, 'payer'] };
             }),
           };
+        }
+        if (version < 6) {
+          // Preserve every existing family and receipt. New course agreements are explicit.
+          state = { ...state, courseContracts: Array.isArray(state.courseContracts) ? state.courseContracts : [], coursePayments: Array.isArray(state.coursePayments) ? state.coursePayments : [] };
         }
         return state as unknown as AppState;
       },

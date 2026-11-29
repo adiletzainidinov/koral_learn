@@ -35,7 +35,7 @@ const navItems = [
   { href: '/attendance', label: 'Посещаемость', icon: CalendarDays },
   { href: '/leaderboard', label: 'Рейтинг', icon: Trophy },
   { href: '/teams', label: 'Команды', icon: UsersRound },
-  { href: '/support', label: 'Поддержка', icon: HeartHandshake },
+  { href: '/support', label: 'Оплата обучения', icon: HeartHandshake },
 ];
 
 const bottomItems = [

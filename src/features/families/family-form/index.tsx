@@ -5,7 +5,7 @@ import { useTranslation } from '@/shared/i18n/use-translation';
 
 import { useState, useRef, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, Save, Home, FileText, AlertTriangle, CheckCircle, UserPlus } from 'lucide-react';
+import { ArrowLeft, Save, Home, FileText, AlertTriangle, CheckCircle, UserPlus, BookOpen } from 'lucide-react';
 import { Breadcrumb } from '@/shared/ui/breadcrumb';
 import { Button } from '@/shared/ui/button';
 import { Input } from '@/shared/ui/input';
@@ -46,7 +46,7 @@ function normalizeName(v: string) {
   return v.toLowerCase().trim().replace(/\s+/g, ' ');
 }
 
-export function FamilyForm() {
+export function FamilyForm({ returnTo = '/families' }: { returnTo?: '/families' | '/support' }) {
   const { t: translateText } = useTranslation();
 
   const router = useRouter();
@@ -110,7 +110,7 @@ export function FamilyForm() {
   }
 
   function handleCancel() {
-    router.push('/families');
+    router.push(returnTo);
   }
 
   // ── Success state ──
@@ -134,18 +134,18 @@ export function FamilyForm() {
             <div className="flex flex-col sm:flex-row gap-3 mt-2 w-full max-w-sm">
               <Button
                 className="flex-1"
-                onClick={() => router.push(`/parents/new?familyId=${createdFamilyId}`)}
+                onClick={() => router.push(returnTo === '/support' ? `/support/families/${createdFamilyId}` : `/parents/new?familyId=${createdFamilyId}`)}
               >
-                <UserPlus className="size-4" />{translateText("Добавить представителей")}</Button>
+                {returnTo === '/support' ? <BookOpen className="size-4" /> : <UserPlus className="size-4" />}{returnTo === '/support' ? translateText('Оформить курс') : translateText('Добавить представителей')}</Button>
               <Button
                 variant="outline"
                 className="flex-1"
-                onClick={() => router.push(`/support/families/${createdFamilyId}`)}
-              >{translateText("Открыть семью")}</Button>
+                onClick={() => router.push(returnTo === '/support' ? `/parents/new?familyId=${createdFamilyId}` : `/support/families/${createdFamilyId}`)}
+              >{returnTo === '/support' ? translateText('Добавить представителей') : translateText('Открыть семью')}</Button>
             </div>
             <button
               type="button"
-              onClick={() => router.push('/families')}
+              onClick={() => router.push(returnTo)}
               className="text-sm text-slate-400 hover:text-slate-600 transition-colors"
             >{translateText("Вернуться к списку")}</button>
           </div>

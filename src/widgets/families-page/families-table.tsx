@@ -1,12 +1,11 @@
 'use client';
 
 import { useTranslation } from '@/shared/i18n/use-translation';
-import { localizeUI } from '@/shared/i18n/translate';
 
 
 import { useState, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
-import { UserPlus, Archive, ArchiveRestore, ChevronRight, Users, UserRound } from 'lucide-react';
+import { UserPlus, Archive, ArchiveRestore, ChevronRight, Users } from 'lucide-react';
 import { Button } from '@/shared/ui/button';
 import { Badge } from '@/shared/ui/badge';
 import { EmptyState } from '@/shared/ui/empty-state';
@@ -14,9 +13,7 @@ import { Card } from '@/shared/ui/card';
 import { Modal } from '@/shared/ui/modal';
 import Link from 'next/link';
 import { useAppStore, useFamilies } from '@/store/app-store';
-import { SUPPORT_PLANS } from '@/entities/support/model/helpers';
-import type { Family } from '@/entities/support/model/types';
-import { cn } from '@/shared/lib/cn';
+import { PLAN_LABELS } from '@/entities/course-billing/model/helpers';
 
 interface FamilyMeta {
   studentCount: number;
@@ -36,9 +33,10 @@ function normalizeName(v: string) {
 }
 
 export function FamiliesTable({ search }: Props) {
-  const { t: translateText, locale } = useTranslation();
+  const { t: translateText } = useTranslation();
 
   const families = useFamilies();
+  const courses = useAppStore((s) => s.courseContracts);
   const contacts = useAppStore((s) => s.familyContacts);
   const students = useAppStore((s) => s.students);
   const archiveFamily = useAppStore((s) => s.archiveFamily);
@@ -55,18 +53,18 @@ export function FamiliesTable({ search }: Props) {
     for (const f of families) {
       const primaryContact = f.primaryContactId ? contactById.get(f.primaryContactId) : undefined;
       const billingContact = f.billingContactId ? contactById.get(f.billingContactId) : undefined;
-      const plan = localizeUI(SUPPORT_PLANS, locale)[f.supportPlanType];
+      const familyCourses = courses.filter((c) => c.familyId === f.id);
       map[f.id] = {
         studentCount: f.studentIds.length,
         contactCount: f.contactIds.length,
         primaryContactName: primaryContact?.fullName ?? '',
         billingContactName: billingContact?.fullName ?? (primaryContact?.fullName ?? ''),
-        planName: plan?.name ?? f.supportPlanType,
-        planEmoji: plan?.emoji ?? '',
+        planName: familyCourses.length ? [...new Set(familyCourses.map((c) => translateText(PLAN_LABELS[c.paymentPlan])))].join(' · ') : translateText('Курс ещё не оформлен'),
+        planEmoji: familyCourses.length ? '📚' : '',
       };
     }
     return map;
-  }, [locale, families, contactById]);
+  }, [translateText, courses, families, contactById]);
 
   const visible = useMemo(() => {
     let result = showArchived ? families : families.filter((f) => !f.isArchived);
@@ -139,7 +137,7 @@ export function FamiliesTable({ search }: Props) {
                 <th scope="col" className="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">{translateText("Ученики")}</th>
                 <th scope="col" className="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">{translateText("Представители")}</th>
                 <th scope="col" className="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">{translateText("Основной контакт")}</th>
-                <th scope="col" className="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">{translateText("Поддержка")}</th>
+                <th scope="col" className="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">{translateText("Курс")}</th>
                 <th scope="col" className="px-4 py-3 text-right text-xs font-semibold text-slate-500 uppercase tracking-wide">{translateText("Действия")}</th>
               </tr>
             </thead>

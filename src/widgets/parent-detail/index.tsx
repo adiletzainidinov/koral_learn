@@ -11,7 +11,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
   ArrowLeft, Pencil, Archive, ArchiveRestore, Phone, MessageCircle, Send, AtSign,
-  UserRound, Users, FileText, HeartHandshake, ChevronRight, Plus,
+  UserRound, Users, FileText,
 } from 'lucide-react';
 import { Breadcrumb } from '@/shared/ui/breadcrumb';
 import { Button } from '@/shared/ui/button';
@@ -21,12 +21,8 @@ import { EmptyState } from '@/shared/ui/empty-state';
 import { Modal } from '@/shared/ui/modal';
 import {
   useAppStore, useFamilyContactById, useContactStudentLinks, useStudents, useFamilyById,
-  useFamilyPaymentsByFamilyId,
 } from '@/store/app-store';
-import {
-  SUPPORT_PLANS, PLAN_COLORS, STATUS_COLORS, PAYMENT_STATUS_LABELS,
-  calculateFamilyExpectedAmount, formatAmount, getCurrentMonth, formatMonth,
-} from '@/entities/support/model/helpers';
+
 import {
   PREFERRED_CONTACT_METHOD_LABELS,
   FAMILY_RELATION_LABELS,
@@ -37,6 +33,7 @@ import {
   formatContactRelation, getContactInitials,
 } from '@/entities/family-contact/model/helpers';
 import { cn } from '@/shared/lib/cn';
+import { FamilyCourseSummary } from '@/widgets/course-billing/family-summary';
 
 type Tab = 'children' | 'contacts' | 'notes' | 'support';
 
@@ -91,7 +88,7 @@ export function ParentDetail({ contactId }: Props) {
 
   const tabs: { id: Tab; label: string }[] = [
     { id: 'children', label: translateText(`Дети (${childRows.length})`) },
-    { id: 'support', label: translateText('Поддержка') },
+    { id: 'support', label: translateText('Оплата обучения') },
     { id: 'contacts', label: translateText('Контакты') },
     { id: 'notes', label: translateText('Заметки') },
   ];
@@ -437,103 +434,7 @@ function NotesTab({ contact }: { contact: NonNullable<ReturnType<typeof useFamil
 }
 
 function SupportTab({ familyId }: { familyId: string }) {
-  const { t: translateText, locale } = useTranslation();
-
-  const family = useFamilyById(familyId);
-  const payments = useFamilyPaymentsByFamilyId(family?.id ?? '');
-  const currentMonth = getCurrentMonth();
-  const currentPayment = family ? payments.find((p) => p.month === currentMonth) : undefined;
-
-  if (!family) {
-    return (
-      <EmptyState
-        icon={<HeartHandshake className="size-5" />}
-        title={translateText("Запись поддержки не создана")}
-        description={translateText("Создайте запись, чтобы отслеживать взносы этой семьи")}
-        action={
-          <Link href="/support/families/new">
-            <Button variant="outline">
-              <Plus className="size-3.5" />{translateText("Создать запись")}</Button>
-          </Link>
-        }
-      />
-    );
-  }
-
-  const plan = localizeUI(SUPPORT_PLANS, locale)[family.supportPlanType];
-  const planColors = PLAN_COLORS[family.supportPlanType];
-  const expectedAmount = currentPayment?.expectedAmount ?? calculateFamilyExpectedAmount(family);
-  const paidAmount = currentPayment?.paidAmount ?? 0;
-  const remaining = Math.max(0, expectedAmount - paidAmount);
-  const status = currentPayment?.status ?? (expectedAmount === 0 ? 'paid' : 'unpaid');
-  const statusColors = STATUS_COLORS[status];
-
-  return (
-    <SectionCard
-      title={translateText("Учёт поддержки")}
-      description={translateText(`Запись семьи · ${formatMonth(currentMonth, locale)}`)}
-    >
-      <div className="space-y-4">
-        {/* Plan badge */}
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <span className={cn('flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium', planColors.badge)}>
-              {plan.emoji} {plan.name}
-            </span>
-            <span className={cn('px-2.5 py-1 rounded-lg text-xs font-medium', statusColors.badge)}>
-              {localizeUI(PAYMENT_STATUS_LABELS, locale)[status]}
-            </span>
-          </div>
-          <Link
-            href={`/support/families/${family.id}`}
-            className="flex items-center gap-1 text-xs font-medium text-emerald-600 hover:underline"
-          >{translateText("Открыть запись")}<ChevronRight className="size-3" />
-          </Link>
-        </div>
-
-        {/* Amount summary */}
-        {expectedAmount > 0 && (
-          <div className="grid grid-cols-3 gap-3">
-            <div className="text-center bg-slate-50 rounded-xl py-2.5">
-              <p className="text-[10px] text-slate-400 mb-0.5">{translateText("Ожидается")}</p>
-              <p className="text-sm font-bold text-slate-800">{formatAmount(expectedAmount)}</p>
-            </div>
-            <div className="text-center bg-emerald-50 rounded-xl py-2.5">
-              <p className="text-[10px] text-slate-400 mb-0.5">{translateText("Оплачено")}</p>
-              <p className="text-sm font-bold text-emerald-700">{formatAmount(paidAmount)}</p>
-            </div>
-            <div className={cn('text-center rounded-xl py-2.5', remaining > 0 ? 'bg-amber-50' : 'bg-slate-50')}>
-              <p className="text-[10px] text-slate-400 mb-0.5">{translateText("Остаток")}</p>
-              <p className={cn('text-sm font-bold', remaining > 0 ? 'text-amber-700' : 'text-slate-400')}>
-                {remaining > 0 ? formatAmount(remaining) : '—'}
-              </p>
-            </div>
-          </div>
-        )}
-
-        {/* Lesson selections */}
-        {family.lessonSelections && family.lessonSelections.length > 0 && (
-          <div className="space-y-1.5 pt-1">
-            {family.lessonSelections.filter((ls) => ls.isActive).map((ls) => {
-              const c = PLAN_COLORS[ls.planType];
-              return (
-                <div key={ls.id} className="flex items-center justify-between text-xs px-2 py-1.5 rounded-lg bg-slate-50">
-                  <span className={cn('px-1.5 py-0.5 rounded-md font-medium mr-2', c.badge)}>
-                    {localizeUI(SUPPORT_PLANS, locale)[ls.planType].emoji}
-                  </span>
-                  <span className="flex-1 text-slate-600 truncate">{translateText("Ученик #")}{ls.studentId.slice(-4)}
-                  </span>
-                  <span className={cn('font-semibold', c.text)}>{formatAmount(ls.monthlyAmount)}</span>
-                </div>
-              );
-            })}
-          </div>
-        )}
-
-        <p className="text-xs text-slate-400">{plan.educationLogic}</p>
-      </div>
-    </SectionCard>
-  );
+  return <FamilyCourseSummary familyId={familyId} />;
 }
 
 function ContactRow({ icon, children }: { icon: React.ReactNode; children: React.ReactNode }) {
