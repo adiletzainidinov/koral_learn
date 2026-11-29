@@ -3,7 +3,7 @@
 import { useTranslation } from '@/shared/i18n/use-translation';
 
 
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { X } from 'lucide-react';
 import { cn } from '../lib/cn';
 import { Button } from './button';
@@ -28,10 +28,23 @@ const sizeClasses = {
 export function Modal({ isOpen, onClose, title, description, children, size = 'md', footer, closeOnBackdrop = true }: ModalProps) {
   const { t: translateText } = useTranslation();
 
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const closeRef = useRef(onClose);
+  useEffect(() => { closeRef.current = onClose; }, [onClose]);
+
   useEffect(() => {
     if (!isOpen) return;
+    const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const focusable = () => Array.from(dialogRef.current?.querySelectorAll<HTMLElement>('button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), a[href], [tabindex="0"]') ?? []).filter((element) => element.getClientRects().length > 0);
+    focusable()[0]?.focus();
     const handleKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') { e.preventDefault(); closeRef.current(); }
+      if (e.key !== 'Tab') return;
+      const elements = focusable();
+      const first = elements[0], last = elements[elements.length - 1];
+      if (!first) { e.preventDefault(); dialogRef.current?.focus(); return; }
+      if (e.shiftKey && (document.activeElement === first || !dialogRef.current?.contains(document.activeElement))) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && (document.activeElement === last || !dialogRef.current?.contains(document.activeElement))) { e.preventDefault(); first.focus(); }
     };
     document.addEventListener('keydown', handleKey);
     const previousOverflow = document.body.style.overflow;
@@ -39,8 +52,9 @@ export function Modal({ isOpen, onClose, title, description, children, size = 'm
     return () => {
       document.removeEventListener('keydown', handleKey);
       document.body.style.overflow = previousOverflow;
+      if (previousFocus?.isConnected) previousFocus.focus();
     };
-  }, [isOpen, onClose]);
+  }, [isOpen]);
 
   if (!isOpen) return null;
 
@@ -51,6 +65,11 @@ export function Modal({ isOpen, onClose, title, description, children, size = 'm
         onClick={closeOnBackdrop ? onClose : undefined}
       />
       <div
+        ref={dialogRef}
+        tabIndex={-1}
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
         className={cn(
           'relative w-full min-w-0 bg-white rounded-2xl shadow-xl flex flex-col max-h-[calc(100dvh-1rem)] sm:max-h-[90dvh]',
           sizeClasses[size]

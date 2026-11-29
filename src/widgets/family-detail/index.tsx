@@ -66,7 +66,7 @@ function getMonthOptions(currentMonth: string, locale: Locale = 'ru') {
 
 // ─── Edit Family Modal ────────────────────────────────────────────────────────
 
-function EditFamilyModal({ familyId, onClose }: { familyId: string; onClose: () => void }) {
+export function EditFamilyModal({ familyId, onClose }: { familyId: string; onClose: () => void }) {
   const { t: translateText } = useTranslation();
 
   const family = useFamilyById(familyId);
@@ -1150,7 +1150,7 @@ function LessonsTab({
 
 // ─── Contacts Tab ─────────────────────────────────────────────────────────────
 
-function ContactsTab({ familyId }: { familyId: string }) {
+export function ContactsTab({ familyId }: { familyId: string }) {
   const { t: translateText, locale } = useTranslation();
 
   const family = useFamilyById(familyId);

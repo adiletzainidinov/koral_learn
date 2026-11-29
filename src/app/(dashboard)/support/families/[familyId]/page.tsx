@@ -1,4 +1,4 @@
-import { FamilyDetail } from '@/widgets/family-detail';
+import { CourseFamilyDetail } from '@/widgets/course-billing/family-detail';
 
 export default async function FamilyDetailPage({
   params,
@@ -6,5 +6,5 @@ export default async function FamilyDetailPage({
   params: Promise<{ familyId: string }>;
 }) {
   const { familyId } = await params;
-  return <FamilyDetail familyId={familyId} />;
+  return <CourseFamilyDetail familyId={familyId} />;
 }

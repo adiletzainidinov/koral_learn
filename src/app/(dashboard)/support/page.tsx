@@ -1,5 +1,5 @@
 import { Suspense } from 'react';
-import { SupportDashboard } from '@/widgets/support-dashboard';
+import { CourseBillingDashboard } from '@/widgets/course-billing/dashboard';
 
 function LoadingFallback() {
   return (
@@ -18,7 +18,7 @@ function LoadingFallback() {
 export default function SupportPage() {
   return (
     <Suspense fallback={<LoadingFallback />}>
-      <SupportDashboard />
+      <CourseBillingDashboard />
     </Suspense>
   );
 }

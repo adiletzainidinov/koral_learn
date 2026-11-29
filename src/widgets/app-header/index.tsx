@@ -23,7 +23,7 @@ const pageMeta: Record<string, { title: string; description: string }> = {
   '/parents': { title: 'Представители', description: 'Контакты и информация о семьях' },
   '/teams': { title: 'Команды', description: 'Командные цели и достижения' },
   '/teacher-lessons': { title: 'Уроки для устаза', description: 'Видео и шпаргалки для подготовки к занятиям' },
-  '/support': { title: 'Поддержка', description: 'Семьи и платежи' },
+  '/support': { title: 'Оплата обучения', description: 'Курс на 9 месяцев' },
 };
 
 function getPageMeta(pathname: string) {
