@@ -153,9 +153,7 @@ const PREFERRED_CONTACT_OPTIONS = [
 // Combobox options — exclude 'other' (it maps to custom input)
 const RELATION_COMBOBOX_OPTIONS = FAMILY_RELATION_OPTIONS
   .filter((r) => r !== 'other')
-  .map((r) => {
-  const { locale } = useTranslation();
-return ({ value: r, label: localizeUI(FAMILY_RELATION_LABELS, locale)[r] }); });
+  .map((r) => ({ value: r, label: FAMILY_RELATION_LABELS[r] }));
 
 // Student link row select options (keep native select for student link row)
 const RELATION_SELECT_OPTIONS = [
@@ -464,7 +462,7 @@ function DraftCard({ draft, index, familyAddress, errors, onUpdate, onRemove, on
             <CreatableCombobox
               label={translateText("Кем является в семье")}
               placeholder={translateText("Выберите или введите...")}
-              options={RELATION_COMBOBOX_OPTIONS}
+              options={localizeUI(RELATION_COMBOBOX_OPTIONS, locale)}
               value={draft.familyRelation !== 'other' ? draft.familyRelation : ''}
               customValue={draft.customFamilyRelation}
               isCustom={draft.familyRelation === 'other'}
@@ -1249,7 +1247,7 @@ export function ParentForm({ mode = 'create', contactId, initialFamilyId }: Prop
             <CreatableCombobox
               label={translateText("Кем является в семье")}
               placeholder={translateText("Выберите или введите...")}
-              options={RELATION_COMBOBOX_OPTIONS}
+              options={localizeUI(RELATION_COMBOBOX_OPTIONS, locale)}
               value={form.familyRelation !== 'other' ? form.familyRelation : ''}
               customValue={form.customFamilyRelation}
               isCustom={form.familyRelation === 'other'}
